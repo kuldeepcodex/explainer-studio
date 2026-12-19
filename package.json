@@ -1,0 +1,14 @@
+{
+  "name": "explainer-studio",
+  "version": "0.1.0",
+  "private": true,
+  "description": "A CLI for validating editable explainer plans",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "test": "npm run build && node --test tests/*.test.cjs",
+    "example": "npm run build && node dist/cli.js examples/docker-multistage.json"
+  },
+  "devDependencies": {
+    "typescript": "^5.8.3"
+  }
+}

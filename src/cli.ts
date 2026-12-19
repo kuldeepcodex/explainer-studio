@@ -1,0 +1,38 @@
+declare const require: (name: string) => any;
+declare const process: { argv: string[]; exitCode?: number };
+
+import { validatePlan } from "./plan";
+
+const fs = require("node:fs");
+
+function main(): void {
+  const filePath = process.argv[2];
+  if (!filePath) {
+    throw new Error("Usage: npm run example -- <plan.json>");
+  }
+
+  let contents: string;
+  try {
+    contents = fs.readFileSync(filePath, "utf8");
+  } catch {
+    throw new Error(`Could not read plan file: ${filePath}`);
+  }
+
+  let input: unknown;
+  try {
+    input = JSON.parse(contents);
+  } catch {
+    throw new Error("Plan file is not valid JSON.");
+  }
+
+  const plan = validatePlan(input);
+  console.log(`Valid plan: ${plan.scenes.length} scenes.`);
+}
+
+try {
+  main();
+} catch (error) {
+  const message = error instanceof Error ? error.message : "Unknown validation error.";
+  console.error(`Error: ${message}`);
+  process.exitCode = 1;
+}

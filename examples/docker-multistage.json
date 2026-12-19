@@ -1,0 +1,20 @@
+{
+  "title": "Docker Multi-Stage Builds",
+  "scenes": [
+    {
+      "id": "the-problem",
+      "title": "Why image size matters",
+      "narration": "A simple Docker image can include compilers, caches, and other tools used only while building. Shipping all of that makes the final image larger than it needs to be."
+    },
+    {
+      "id": "separate-stages",
+      "title": "Build in one stage, run in another",
+      "narration": "A multi-stage Dockerfile starts with a build stage that installs tools and creates the application. A later stage starts from a clean base image and copies in only the files needed to run it."
+    },
+    {
+      "id": "small-runtime",
+      "title": "Ship only the runtime",
+      "narration": "Because the final stage leaves behind the build tools and temporary files, the resulting image can be smaller and simpler. Use multi-stage builds to keep development needs out of production."
+    }
+  ]
+}

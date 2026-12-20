@@ -7,8 +7,8 @@ const fs = require("node:fs");
 
 function main(): void {
   const filePath = process.argv[2];
-  if (!filePath) {
-    throw new Error("Usage: npm run example -- <plan.json>");
+  if (!filePath || process.argv.length !== 3) {
+    throw new Error("Usage: node dist/cli.js <plan.json> (run npm run build first)");
   }
 
   let contents: string;

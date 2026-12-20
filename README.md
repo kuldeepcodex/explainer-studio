@@ -20,7 +20,7 @@ npm test
 npm run example
 ```
 
-To validate a different JSON plan, pass its path after `--`:
+`npm run example` always validates the bundled Docker plan. To validate your own plan, build the CLI and pass exactly one file path:
 
 ```sh
 npm run build

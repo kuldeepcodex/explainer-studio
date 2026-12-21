@@ -28,3 +28,12 @@ node dist/cli.js path/to/plan.json
 ```
 
 The example plan is at `examples/docker-multistage.json`. The CLI prints the scene count for a valid plan and prints an error with a nonzero exit status for invalid input.
+
+## Preview the storyboard
+
+```sh
+npm run build
+node dist/cli.js --preview examples/docker-multistage.json > docker-preview.html
+```
+
+Open `docker-preview.html` in any browser to review the scene titles and narration in order. You can substitute the path to your own plan. The preview is a static page that works offline; it does not render a video.

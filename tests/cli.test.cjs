@@ -38,3 +38,47 @@ test("rejects a second path instead of silently ignoring it", () => {
   assert.match(result.stderr, /Usage: node dist\/cli\.js <plan\.json>/);
   assert.equal(result.stdout, "");
 });
+
+test("renders a custom plan in scene order and escapes text", (t) => {
+  const directory = mkdtempSync(join(tmpdir(), "explainer-preview-"));
+  t.after(() => rmSync(directory, { recursive: true, force: true }));
+  const file = join(directory, "custom plan.json");
+  writeFileSync(file, JSON.stringify({
+    title: "Build & run <demo>",
+    scenes: [
+      { id: "one", title: "Start <here>", narration: "Use <script>sample</script> & \"quotes\" and 'apostrophes'." },
+      { id: "two", title: "Middle", narration: "Build the app." },
+      { id: "three", title: "End", narration: "Run the app." }
+    ]
+  }));
+
+  const result = runCli("--preview", file);
+  assert.equal(result.status, 0);
+  assert.equal(result.stderr, "");
+  assert.match(result.stdout, /^<!doctype html>/);
+  assert.match(result.stdout, /<h1>Build &amp; run &lt;demo&gt;<\/h1>/);
+  assert.match(result.stdout, /<h2>Start &lt;here&gt;<\/h2>[\s\S]*<h2>Middle<\/h2>[\s\S]*<h2>End<\/h2>/);
+  assert.match(result.stdout, /&lt;script&gt;sample&lt;\/script&gt; &amp; &quot;quotes&quot; and &#39;apostrophes&#39;/);
+  assert.doesNotMatch(result.stdout, /<script|Valid plan:/);
+});
+
+test("writes no preview HTML for an invalid plan", (t) => {
+  const directory = mkdtempSync(join(tmpdir(), "explainer-preview-"));
+  t.after(() => rmSync(directory, { recursive: true, force: true }));
+  const file = join(directory, "invalid.json");
+  writeFileSync(file, JSON.stringify({ title: "Too short", scenes: [] }));
+
+  const result = runCli("--preview", file);
+  assert.equal(result.status, 1);
+  assert.equal(result.stdout, "");
+  assert.match(result.stderr, /between 3 and 6 scenes/);
+});
+
+test("preview mode also requires exactly one plan path", () => {
+  for (const args of [["--preview"], ["--preview", example, "extra.json"]]) {
+    const result = runCli(...args);
+    assert.equal(result.status, 1);
+    assert.equal(result.stdout, "");
+    assert.match(result.stderr, /--preview <plan\.json>/);
+  }
+});

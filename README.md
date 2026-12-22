@@ -37,3 +37,14 @@ node dist/cli.js --preview examples/docker-multistage.json > docker-preview.html
 ```
 
 Open `docker-preview.html` in any browser to review the scene titles and narration in order. You can substitute the path to your own plan. The preview is a static page that works offline; it does not render a video.
+
+## Build a scene timeline
+
+Supply the duration of each scene in milliseconds (for example, measured from its narration audio). The timings file is a JSON array of objects with `sceneId` and a positive integer `durationMs`. Each plan scene must appear exactly once. Input timing order does not matter.
+
+```sh
+npm run build
+node dist/cli.js --timeline examples/docker-multistage.json examples/docker-timings.json > docker-timeline.json
+```
+
+The output is JSON with contiguous start and end times in plan order, each scene's duration, and a total duration. The bundled timing values are illustrative, not measured audio; this command does not generate narration or render video. Use actual measured durations for a real video.

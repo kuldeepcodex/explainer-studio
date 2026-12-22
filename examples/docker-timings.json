@@ -1,0 +1,14 @@
+[
+  {
+    "sceneId": "the-problem",
+    "durationMs": 12000
+  },
+  {
+    "sceneId": "separate-stages",
+    "durationMs": 15000
+  },
+  {
+    "sceneId": "small-runtime",
+    "durationMs": 14000
+  }
+]

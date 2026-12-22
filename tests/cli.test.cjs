@@ -82,3 +82,42 @@ test("preview mode also requires exactly one plan path", () => {
     assert.match(result.stderr, /--preview <plan\.json>/);
   }
 });
+
+test("timeline mode uses measured durations supplied by the caller", (t) => {
+  const directory = mkdtempSync(join(tmpdir(), "explainer-timeline-"));
+  t.after(() => rmSync(directory, { recursive: true, force: true }));
+  const file = join(directory, "durations.json");
+  writeFileSync(file, JSON.stringify([
+    { sceneId: "small-runtime", durationMs: 3000 },
+    { sceneId: "the-problem", durationMs: 1000 },
+    { sceneId: "separate-stages", durationMs: 2000 }
+  ]));
+  const result = runCli("--timeline", example, file);
+  assert.equal(result.status, 0);
+  assert.equal(result.stderr, "");
+  const timeline = JSON.parse(result.stdout);
+  assert.equal(timeline.totalDurationMs, 6000);
+  assert.deepEqual(timeline.scenes.map(s => [s.sceneId, s.startMs, s.endMs]), [
+    ["the-problem", 0, 1000],
+    ["separate-stages", 1000, 3000],
+    ["small-runtime", 3000, 6000]
+  ]);
+});
+
+test("timeline rejects invalid timings without output and requires exactly two paths", (t) => {
+  const directory = mkdtempSync(join(tmpdir(), "explainer-timeline-"));
+  t.after(() => rmSync(directory, { recursive: true, force: true }));
+  const file = join(directory, "invalid.json");
+  writeFileSync(file, "[]");
+  for (const args of [["--timeline", example, file], ["--timeline", example], ["--timeline", example, file, "extra"], ["--timeline", example, "--preview"]]) {
+    const result = runCli(...args);
+    assert.equal(result.status, 1);
+    assert.equal(result.stdout, "");
+    assert.match(result.stderr, /exactly one entry per scene|Usage:/);
+  }
+  writeFileSync(file, "{");
+  const result = runCli("--timeline", example, file);
+  assert.equal(result.status, 1);
+  assert.equal(result.stdout, "");
+  assert.match(result.stderr, /Timings file is not valid JSON/);
+});

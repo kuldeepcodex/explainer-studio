@@ -48,3 +48,21 @@ node dist/cli.js --timeline examples/docker-multistage.json examples/docker-timi
 ```
 
 The output is JSON with contiguous start and end times in plan order, each scene's duration, and a total duration. The bundled timing values are illustrative, not measured audio; this command does not generate narration or render video. Use actual measured durations for a real video.
+
+## Render a silent MP4 preview
+
+Install FFmpeg with the `drawtext` filter (font support) and `libx264` encoder on your computer. No network or media API is used by the renderer.
+
+```sh
+npm run build
+node dist/cli.js --render examples/docker-multistage.json examples/docker-timings.json docker-preview.mp4
+```
+
+The first video renderer makes 960×540 scene-title cards at 25 frames per second. Scene durations must be multiples of 40 ms, with a total of at most 10 minutes. Titles are limited to 100 printable characters and require a font that supports their characters. The output must be a new MP4 file; existing files are not overwritten. The Docker example is 41 seconds of silent title cards, not a narrated explainer yet.
+
+Run the renderer integration test with FFmpeg and FFprobe installed:
+
+```sh
+npm run build
+node --test tests/render.integration.cjs
+```

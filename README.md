@@ -66,3 +66,13 @@ Run the renderer integration test with FFmpeg and FFprobe installed:
 npm run build
 node --test tests/render.integration.cjs
 ```
+
+## Export subtitles and render them visibly
+
+```sh
+npm run build
+node dist/cli.js --srt examples/docker-multistage.json examples/docker-timings.json > docker.srt
+node dist/cli.js --render-captioned examples/docker-multistage.json examples/docker-timings.json docker-captioned.mp4
+```
+
+The SRT file and captioned MP4 both use the same narration cues. Long narration is wrapped into one- or two-line captions (up to 36 characters per line), spaced evenly within each scene. These timings are estimates, not word-level audio alignment. Captions require at most 1200 narration characters per scene, at least 400 ms per cue and a total duration of at most 10 minutes. The captioned MP4 is still silent and uses the same frame duration and output safety rules as `--render`. The original `--render` command still exports plain title cards.

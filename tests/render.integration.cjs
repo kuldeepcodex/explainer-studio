@@ -70,3 +70,28 @@ test("rejects invalid render paths and non-frame-aligned durations without creat
   assert.match(result.stderr, /divisible by 40 ms/);
   assert.equal(existsSync(output), false);
 });
+
+test("burns changing caption text into MP4 frames in the same scene", (t) => {
+  const {plan, timings, output} = fixture(t);
+  const data = JSON.parse(readFileSync(plan, "utf8"));
+  data.scenes[0].narration = "A".repeat(36) + " " + "B".repeat(36) + " Next cue: 100% <literal>";
+  writeFileSync(plan, JSON.stringify(data));
+  writeFileSync(timings, JSON.stringify(["first", "second", "third"].map(sceneId => ({sceneId, durationMs: 1200}))));
+  const result = run("--render-captioned", plan, timings, output);
+  assert.equal(result.status, 0, result.stderr);
+  assert.match(result.stdout, /Rendered captioned silent MP4/);
+  const frame = (seconds, file) => spawnSync("ffmpeg", ["-v", "error", "-ss", seconds, "-i", file, "-frames:v", "1", "-vf", "crop=960:140:0:400", "-f", "rawvideo", "-pix_fmt", "gray", "-"], {maxBuffer: 1024*1024});
+  const first = frame("0.2", output);
+  const next = frame("0.8", output);
+  assert.equal(first.status, 0, first.stderr.toString());
+  assert.equal(next.status, 0, next.stderr.toString());
+  assert.equal(first.stdout.length, 960*140);
+  assert.equal(next.stdout.length, 960*140);
+  // Bright pixels in both frames prove visible glyphs, not just a dark bar.
+  assert.ok(first.stdout.some(pixel => pixel > 200));
+  assert.ok(next.stdout.some(pixel => pixel > 200));
+  assert.notDeepEqual(first.stdout, next.stdout);
+  const probe = spawnSync("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "json", output], {encoding:"utf8"});
+  assert.equal(probe.status, 0, probe.stderr);
+  assert.equal(Number(JSON.parse(probe.stdout).format.duration), 3.6);
+});

@@ -1,6 +1,7 @@
 declare const require: (name: string) => any;
 import type { ExplainerPlan } from "./plan";
 import type { Timeline } from "./timeline";
+import { buildCaptions } from "./subtitles";
 
 const fs = require("node:fs");
 const path = require("node:path");
@@ -39,7 +40,7 @@ function ffmpeg(args: string[], directory: string): void {
   }
 }
 
-export function renderMp4(plan: ExplainerPlan, timeline: Timeline, outputFile: string): void {
+export function renderMp4(plan: ExplainerPlan, timeline: Timeline, outputFile: string, captioned = false): void {
   if (!outputFile.toLowerCase().endsWith(".mp4")) {
     throw new Error("Render output must be an .mp4 file.");
   }
@@ -51,6 +52,7 @@ export function renderMp4(plan: ExplainerPlan, timeline: Timeline, outputFile: s
     throw new Error("MP4 requires scene durations divisible by 40 ms and a total of at most 10 minutes.");
   }
   const titles = plan.scenes.map(scene => cardTitle(scene.title));
+  const captions = captioned ? buildCaptions(plan, timeline) : [];
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), "explainer-render-"));
   try {
     const files: string[] = [];
@@ -58,11 +60,23 @@ export function renderMp4(plan: ExplainerPlan, timeline: Timeline, outputFile: s
       // Keep caller-controlled text out of the filter and concat syntax.
       fs.writeFileSync(path.join(directory, "title.txt"), titles[i], "utf8");
       const file = `scene-${i}.mp4`;
-      const filter = [
+      const filters = [
         "drawbox=x=64:y=80:w=832:h=380:color=white@0.10:t=fill",
-        "drawtext=textfile=title.txt:expansion=none:fontcolor=white:fontsize=32:line_spacing=10:x=(w-tw)/2:y=(h-th)/2",
-        `drawtext=text='SCENE ${i + 1} / ${plan.scenes.length}':fontcolor=white:fontsize=20:x=(w-tw)/2:y=105`
-      ].join(",");
+        `drawtext=textfile=title.txt:expansion=none:fontcolor=white:fontsize=32:line_spacing=10:x=(w-tw)/2:y=${captioned ? "(h-th)/2-40" : "(h-th)/2"}`,
+        `drawtext=text='SCENE ${i + 1} / ${plan.scenes.length}':fontcolor=white:fontsize=20:x=(w-tw)/2:y=${captioned ? 75 : 105}`
+      ];
+      if (captioned) {
+        filters.push("drawbox=x=0:y=400:w=960:h=140:color=black@0.75:t=fill");
+        const timing = timeline.scenes[i];
+        captions.filter(cue => cue.sceneId === timing.sceneId).forEach((cue, index) => {
+          const captionFile = `caption-${index}.txt`;
+          fs.writeFileSync(path.join(directory, captionFile), cue.text, "utf8");
+          const start = ((cue.startMs - timing.startMs) / 1000).toFixed(3);
+          const end = ((cue.endMs - timing.startMs) / 1000).toFixed(3);
+          filters.push(`drawtext=textfile=${captionFile}:expansion=none:fontcolor=white:fontsize=24:line_spacing=8:x=(w-tw)/2:y=430:enable='gte(t,${start})*lt(t,${end})'`);
+        });
+      }
+      const filter = filters.join(",");
       ffmpeg(["-f", "lavfi", "-i", `color=c=${COLORS[i % COLORS.length]}:s=960x540:r=25`,
         "-filter_threads", "1", "-vf", filter, "-frames:v", String(timeline.scenes[i].durationMs / FRAME_MS),
         "-an", "-c:v", "libx264", "-threads", "2", "-preset", "fast", "-pix_fmt", "yuv420p", file], directory);

@@ -5,6 +5,7 @@ import { validatePlan } from "./plan";
 import { renderStoryboardPreview } from "./preview";
 import { buildTimeline } from "./timeline";
 import { renderMp4 } from "./render";
+import { buildCaptions, renderSrt } from "./subtitles";
 
 const fs = require("node:fs");
 
@@ -26,16 +27,20 @@ function main(): void {
   const args = process.argv.slice(2);
   const preview = args[0] === "--preview";
   const timeline = args[0] === "--timeline";
-  const render = args[0] === "--render";
-  const paths = preview || timeline || render ? args.slice(1) : args;
-  if (paths.length !== (render ? 3 : timeline ? 2 : 1) || paths.some(path => !path || path.startsWith("-"))) {
-    throw new Error("Usage: node dist/cli.js <plan.json> or node dist/cli.js --preview <plan.json> or node dist/cli.js --timeline <plan.json> <timings.json> or node dist/cli.js --render <plan.json> <timings.json> <output.mp4> (run npm run build first)");
+  const captioned = args[0] === "--render-captioned";
+  const render = args[0] === "--render" || captioned;
+  const srt = args[0] === "--srt";
+  const paths = preview || timeline || srt || render ? args.slice(1) : args;
+  if (paths.length !== (render ? 3 : timeline || srt ? 2 : 1) || paths.some(path => !path || path.startsWith("-"))) {
+    throw new Error("Usage: node dist/cli.js <plan.json> or node dist/cli.js --preview <plan.json> or node dist/cli.js --timeline <plan.json> <timings.json> or node dist/cli.js --render <plan.json> <timings.json> <output.mp4> or node dist/cli.js --render-captioned <plan.json> <timings.json> <output.mp4> or node dist/cli.js --srt <plan.json> <timings.json> (run npm run build first)");
   }
 
   const plan = validatePlan(readJson(paths[0], "Plan"));
   if (render) {
-    renderMp4(plan, buildTimeline(plan, readJson(paths[1], "Timings")), paths[2]);
-    console.log("Rendered silent MP4 scene cards.");
+    renderMp4(plan, buildTimeline(plan, readJson(paths[1], "Timings")), paths[2], captioned);
+    console.log(captioned ? "Rendered captioned silent MP4." : "Rendered silent MP4 scene cards.");
+  } else if (srt) {
+    console.log(renderSrt(buildCaptions(plan, buildTimeline(plan, readJson(paths[1], "Timings")))));
   } else if (timeline) {
     console.log(JSON.stringify(buildTimeline(plan, readJson(paths[1], "Timings")), null, 2));
   } else {

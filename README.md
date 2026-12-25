@@ -76,3 +76,32 @@ node dist/cli.js --render-captioned examples/docker-multistage.json examples/doc
 ```
 
 The SRT file and captioned MP4 both use the same narration cues. Long narration is wrapped into one- or two-line captions (up to 36 characters per line), spaced evenly within each scene. These timings are estimates, not word-level audio alignment. Captions require at most 1200 narration characters per scene, at least 400 ms per cue and a total duration of at most 10 minutes. The captioned MP4 is still silent and uses the same frame duration and output safety rules as `--render`. The original `--render` command still exports plain title cards.
+
+## Measure scene durations from narration files
+
+If you have a local recording for each scene, create an audio manifest (JSON). Each plan scene needs exactly one WAV file. Paths are relative to the manifest file unless absolute. For the bundled Docker plan, an example manifest is:
+
+```json
+[
+  {"sceneId": "the-problem", "path": "audio/scene-1.wav"},
+  {"sceneId": "separate-stages", "path": "audio/scene-2.wav"},
+  {"sceneId": "small-runtime", "path": "audio/scene-3.wav"}
+]
+```
+
+Use FFprobe (included with FFmpeg) and nonempty 16-bit PCM WAV recordings, mono or stereo, at 8–48 kHz. No media API or network access is needed. Each duration is rounded up to the next 40 ms video frame, so there is less than 40 ms of extra scene time per recording. The total is limited to 10 minutes.
+
+```sh
+npm run build
+node dist/cli.js --audio-timings examples/docker-multistage.json audio.json > measured-timings.json
+node dist/cli.js --timeline examples/docker-multistage.json measured-timings.json
+```
+
+The resulting timings can also be used with the existing SRT and MP4 commands. This step measures supplied audio, not generates speech or muxes it into the video; exported video is still silent.
+
+Run the WAV integration tests with FFprobe installed:
+
+```sh
+npm run build
+node --test tests/audio.integration.cjs
+```

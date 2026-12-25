@@ -6,6 +6,7 @@ import { renderStoryboardPreview } from "./preview";
 import { buildTimeline } from "./timeline";
 import { renderMp4 } from "./render";
 import { buildCaptions, renderSrt } from "./subtitles";
+import { measureAudioScenes } from "./audio";
 
 const fs = require("node:fs");
 
@@ -30,15 +31,19 @@ function main(): void {
   const captioned = args[0] === "--render-captioned";
   const render = args[0] === "--render" || captioned;
   const srt = args[0] === "--srt";
-  const paths = preview || timeline || srt || render ? args.slice(1) : args;
-  if (paths.length !== (render ? 3 : timeline || srt ? 2 : 1) || paths.some(path => !path || path.startsWith("-"))) {
-    throw new Error("Usage: node dist/cli.js <plan.json> or node dist/cli.js --preview <plan.json> or node dist/cli.js --timeline <plan.json> <timings.json> or node dist/cli.js --render <plan.json> <timings.json> <output.mp4> or node dist/cli.js --render-captioned <plan.json> <timings.json> <output.mp4> or node dist/cli.js --srt <plan.json> <timings.json> (run npm run build first)");
+  const audioTimings = args[0] === "--audio-timings";
+  const paths = preview || timeline || srt || render || audioTimings ? args.slice(1) : args;
+  if (paths.length !== (render ? 3 : timeline || srt || audioTimings ? 2 : 1) || paths.some(path => !path || path.startsWith("-"))) {
+    throw new Error("Usage: node dist/cli.js <plan.json> or node dist/cli.js --preview <plan.json> or node dist/cli.js --timeline <plan.json> <timings.json> or node dist/cli.js --render <plan.json> <timings.json> <output.mp4> or node dist/cli.js --render-captioned <plan.json> <timings.json> <output.mp4> or node dist/cli.js --srt <plan.json> <timings.json> or node dist/cli.js --audio-timings <plan.json> <audio.json> (run npm run build first)");
   }
 
   const plan = validatePlan(readJson(paths[0], "Plan"));
   if (render) {
     renderMp4(plan, buildTimeline(plan, readJson(paths[1], "Timings")), paths[2], captioned);
     console.log(captioned ? "Rendered captioned silent MP4." : "Rendered silent MP4 scene cards.");
+  } else if (audioTimings) {
+    const audio = measureAudioScenes(plan, readJson(paths[1], "Audio manifest"), paths[1]);
+    console.log(JSON.stringify(audio.map(({sceneId, durationMs}) => ({sceneId, durationMs})), null, 2));
   } else if (srt) {
     console.log(renderSrt(buildCaptions(plan, buildTimeline(plan, readJson(paths[1], "Timings")))));
   } else if (timeline) {

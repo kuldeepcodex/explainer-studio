@@ -1,6 +1,8 @@
 declare const require: (name: string) => any;
 import type { ExplainerPlan } from "./plan";
+import { buildTimeline } from "./timeline";
 import type { Timeline } from "./timeline";
+import type { AudioScene } from "./audio";
 import { buildCaptions } from "./subtitles";
 
 const fs = require("node:fs");
@@ -86,6 +88,46 @@ export function renderMp4(plan: ExplainerPlan, timeline: Timeline, outputFile: s
     ffmpeg(["-f", "concat", "-safe", "1", "-i", "scenes.txt", "-c", "copy",
       "-movflags", "+faststart", "video.mp4"], directory);
     fs.copyFileSync(path.join(directory, "video.mp4"), output, fs.constants.COPYFILE_EXCL);
+  } finally {
+    fs.rmSync(directory, { recursive: true, force: true });
+  }
+}
+
+/** Render a captioned preview with one supplied WAV recording per scene. */
+export function renderNarratedMp4(plan: ExplainerPlan, audio: AudioScene[], outputFile: string): void {
+  if (!outputFile.toLowerCase().endsWith(".mp4")) {
+    throw new Error("Render output must be an .mp4 file.");
+  }
+  const output = path.resolve(outputFile);
+  if (fs.existsSync(output)) throw new Error("Render output already exists.");
+  const timeline = buildTimeline(plan, audio);
+  const byId = new Map(audio.map(scene => [scene.sceneId, scene.audioPath]));
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), "explainer-narrated-"));
+  try {
+    renderMp4(plan, timeline, path.join(directory, "silent.mp4"), true);
+
+    const track = path.join(directory, "narration.pcm");
+    // Mono 48 kHz signed 16-bit PCM: 48 samples per millisecond. Pad each
+    // recording separately to the corresponding exact video frame boundary.
+    for (const timing of timeline.scenes) {
+      const source = byId.get(timing.sceneId);
+      if (source === undefined) throw new Error("Missing narration file.");
+      const sampleCount = timing.durationMs * 48;
+      ffmpeg(["-protocol_whitelist", "file", "-f", "wav", "-i", source,
+        "-map", "0:a:0", "-af", `aresample=48000,apad=whole_len=${sampleCount},atrim=end_sample=${sampleCount}`,
+        "-ar", "48000", "-ac", "1", "-c:a", "pcm_s16le", "-f", "s16le", "scene.pcm"], directory);
+      const segment = path.join(directory, "scene.pcm");
+      const pcm = fs.readFileSync(segment);
+      if (pcm.length !== sampleCount * 2) throw new Error("Unexpected narration sample count.");
+      fs.appendFileSync(track, pcm);
+      fs.unlinkSync(segment);
+    }
+    // Encode the complete continuous audio track only once, avoiding per-scene
+    // AAC encoder-delay gaps. Existing MP4 video is copied without re-encoding.
+    ffmpeg(["-i", "silent.mp4", "-f", "s16le", "-ar", "48000", "-ac", "1", "-i", "narration.pcm",
+      "-map", "0:v:0", "-map", "1:a:0", "-c:v", "copy", "-c:a", "aac", "-b:a", "96k",
+      "-movflags", "+faststart", "narrated.mp4"], directory);
+    fs.copyFileSync(path.join(directory, "narrated.mp4"), output, fs.constants.COPYFILE_EXCL);
   } finally {
     fs.rmSync(directory, { recursive: true, force: true });
   }

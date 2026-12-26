@@ -1,6 +1,6 @@
 # Explainer Studio
 
-A small TypeScript CLI that validates editable JSON explainer plans. A plan must have a non-empty title and 3–6 scenes. Each scene must have a unique, non-empty ID, a non-empty title, and non-empty narration.
+A local TypeScript and FFmpeg CLI for validating explainer plans, previewing storyboards, and exporting captioned MP4 videos with optional supplied narration. A plan must have a non-empty title and 3–6 scenes. Each scene must have a unique, non-empty ID, a non-empty title, and non-empty narration.
 
 ## Install
 
@@ -97,11 +97,30 @@ node dist/cli.js --audio-timings examples/docker-multistage.json audio.json > me
 node dist/cli.js --timeline examples/docker-multistage.json measured-timings.json
 ```
 
-The resulting timings can also be used with the existing SRT and MP4 commands. This step measures supplied audio, not generates speech or muxes it into the video; exported video is still silent.
+The resulting timings can also be used with the existing SRT and MP4 commands. This step measures supplied audio. Use the narrated render command below to include the recordings; the earlier render commands are silent.
 
 Run the WAV integration tests with FFprobe installed:
 
 ```sh
 npm run build
 node --test tests/audio.integration.cjs
+```
+
+## Render with supplied narration
+
+Use the same audio manifest with one local PCM WAV recording per scene:
+
+```sh
+npm run build
+node dist/cli.js --render-narrated examples/docker-multistage.json audio.json docker-narrated.mp4
+```
+
+This command measures the recordings, uses the measured scene timeline to render the captioned video, pads each audio clip to its scene's exact frame boundary and combines the audio and video in one MP4 (H.264 + mono AAC). It requires FFmpeg with `libx264`, `drawtext`, and AAC encoding plus FFprobe. The output must not exist yet. Captions are still approximate within each scene, not word-aligned. You supply the recordings; the project does not generate speech. The earlier render commands still produce silent previews.
+
+Run all local checks:
+
+```sh
+npm test
+npm run example
+node --test tests/audio.integration.cjs tests/render.integration.cjs
 ```
